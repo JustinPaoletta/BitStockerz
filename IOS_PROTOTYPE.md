@@ -1,6 +1,6 @@
 # BitStockerz iOS research prototype
 
-Updated November 4, 2026. iPhone is the initial launch platform.
+Updated December 17, 2026. iPhone is the initial launch platform.
 This guide covers prototype/demo commands and implemented staging/production build configuration.
 Release configuration and default-off mobile admission are implemented. Hosted acceptance and app distribution remain open.
 The [app delivery plan](APP_ONLY_PLAN.md) defines those remaining gates.
@@ -27,7 +27,7 @@ npm run ios:prepare -- --mode staging \
   --api-origin "$BITSTOCKERZ_API_ORIGIN" \
   --rp-id "$BITSTOCKERZ_RP_DOMAIN" \
   --team-id "$BITSTOCKERZ_APPLE_TEAM" \
-  --version 0.1.0 --build-number 1
+  --version 0.1.0 --build-number 4
 npm run ios:sync:release
 npm run ios:check:release
 ```
@@ -58,20 +58,70 @@ Validation on November 3 used fixture HTTPS names without contacting those hosts
 The staging Release simulator build passed, its built artifact passed inspection, and the app installed and launched in the simulator.
 These results do not establish a working backend, domain ownership, native passkeys, signing, or physical-device installation.
 
-The physical iPhone remained unavailable during this work.
+The physical iPhone was unavailable during the November 3 Stage A checks.
 
 ### Persistent mobile enrollment and host checks
 
 The persistent API supports invitation-based passkey enrollment when `PRIVATE_BETA_MOBILE_ENABLED=true`.
-The flag defaults to `false`. Do not enable it before the hosted staging gates pass.
+The flag defaults to `false`. Isolated staging enables it for hosted acceptance after configuration and migration gates pass.
+Keep production deployment disabled until hosted acceptance passes.
+
 Use the [mobile beta operations guide](docs/ops/mobile-beta.md) for invitations, revocation, and activation prerequisites.
 The native registration form collects the invitation code. Returning passkey login does not need that code.
 
 Existing accounts are not automatically admitted; migration or reactivation needs a separate approved procedure.
 
-`npm run ios:check-domain` checks only prototype `device` and `device-demo` configurations.
-It rejects staging/production modes and does not validate the persistent mobile admission path.
-Use the hosted acceptance checklist in the operations guide for that path.
+`npm run ios:check-domain` supports `device`, `device-demo`, `staging`, and `production` configurations.
+Persistent modes require `--application-id` from the signed app's actual `application-identifier` entitlement.
+Do not infer its prefix from the Team ID; Apple App ID prefixes can differ.
+
+The December 17 candidate uses the existing host `bitstockerz-api-jp.fly.dev` for both API and RP.
+A controlled hosting subdomain can support association without a domain purchase.
+It must meet [Apple's associated-domain requirements](https://developer.apple.com/documentation/xcode/supporting-associated-domains).
+The host still requires deployment and hosted acceptance; current provider status is in the [deployment runbook](docs/ops/deployment.md).
+
+Prepare the candidate staging app with these public values:
+
+```sh
+npm run ios:prepare -- --mode staging \
+  --api-origin https://bitstockerz-api-jp.fly.dev \
+  --rp-id bitstockerz-api-jp.fly.dev \
+  --team-id 49EX2DB886 \
+  --bundle-id com.bitstockerz.research.staging \
+  --version 0.1.0 --build-number 4
+npm run ios:sync:release
+npm run ios:check:release
+```
+
+The prefix `49EX2DB886` was confirmed only in an existing demo provisioning profile.
+This does not establish staging provisioning or the Associated Domains capability.
+Staging preparation and synchronization passed; signing and native passkey ceremonies remain pending.
+Unsigned build or artifact inspection cannot close those gates.
+
+After authorized signing, inspect the staging artifact:
+
+```sh
+codesign -d --entitlements - /absolute/path/to/App.app
+security cms -D -i /absolute/path/to/App.app/embedded.mobileprovision
+```
+
+Find `application-identifier` and `com.apple.developer.associated-domains` in the signed entitlements.
+Make sure the profile permits the staging bundle ID and `webcredentials:bitstockerz-api-jp.fly.dev`.
+The preparation helper writes an association draft using `TEAM_ID.BUNDLE_ID`; it does not establish the signed App ID prefix.
+Set the server's `IOS_ASSOCIATED_APP_IDS` from the actual signed identifier instead.
+The API serves the configured file publicly at `/.well-known/apple-app-site-association`; an empty setting returns 404.
+
+If the signed staging identifier is `49EX2DB886.com.bitstockerz.research.staging`, run:
+
+```sh
+npm run ios:check-domain -- --application-id 49EX2DB886.com.bitstockerz.research.staging
+```
+
+Otherwise, replace the argument and server setting with the actual signed identifier.
+The persistent checker tests public association GET/HEAD, database readiness, native CORS, passkey bootstrap access, and unauthenticated API rejection.
+Its probes do not enroll a user or redeem an invitation.
+It does not prove native cryptography, invited enrollment, tenant isolation, or restart persistence.
+Complete the [hosted acceptance checklist](docs/ops/mobile-beta.md#acceptance-gates) before using valuable accounts.
 
 ## Recorded device evidence and remaining acceptance
 
@@ -79,7 +129,11 @@ PR #19 (`59c4963`) recorded signed installation and a synthetic research journey
 The final app-name build had `CFBundleDisplayName = BitStockerz`; the home-screen label was not visually checked afterward.
 The recorded chart, watchlist, strategy/backtest, no-trades results, and saved-history journey passed using the temporary demo API.
 The tunnel and demo API were stopped afterward. This record does not establish current endpoint availability.
-Native passkeys, a populated trade table, native export acceptance, and accessibility remain unverified on the device.
+
+November 5 demo build 3 recorded a backtest with five closed trades, history/reopening, native CSV sharing, cancellation, and Files save/preview.
+Chart overlays and vertical page scrolling also passed on the physical iPhone through iPhone Mirroring.
+These synthetic results do not establish native passkeys, persistent storage, hosted admission, or accessibility acceptance.
+Direct-touch pinch and horizontal gestures remain unverified.
 
 Use the checklist below for outstanding acceptance; rerun release-relevant journeys on the persistent app build.
 
@@ -142,7 +196,7 @@ Simulator mode uses `http://localhost:4310`.
 
 This email login does not test passkeys.
 Native passkeys reject the unconfigured domain; the API does not accept fake passkey responses.
-Export buttons open the iOS share sheet, which still requires device acceptance.
+Export buttons open the iOS share sheet. Repeat the recorded demo export checks on the persistent app build.
 
 ### Local data and access
 
@@ -237,7 +291,8 @@ A rotating tunnel hostname is unsuitable for a persistent RP.
 The two hosts can be the same if the reverse proxy serves both `/api` and `/.well-known` correctly.
 The default bundle identifier is `com.bitstockerz.research`.
 To change it, add `--bundle-id` with your chosen identifier.
-Regenerate the association file whenever the Team ID or bundle identifier changes.
+Regenerate the association draft whenever the Team ID or bundle identifier changes.
+Inspect its application identifier against the signed app before publishing it.
 
 ### 2. Publish the Apple association file
 
@@ -250,6 +305,9 @@ https://research.your-domain.example/.well-known/apple-app-site-association
 The response must have HTTP status 200 and `Content-Type: application/json`.
 It must not require cookies or authentication, redirect the request, or add a file extension.
 The generated `webcredentials.apps` entry is `TEAM_ID.BUNDLE_ID`.
+It is a draft: replace its prefix if the signed `application-identifier` uses a different App ID prefix.
+For the persistent API, set `IOS_ASSOCIATED_APP_IDS` to that actual identifier instead of uploading the draft unchanged.
+Publish the file before installing the app; Apple's association CDN can cache responses.
 
 ### 3. Connect the prototype API
 
@@ -277,7 +335,9 @@ Run:
 npm run ios:check-domain
 ```
 
-This prototype-only command tests the public association file, API readiness, authentication-route access, and native CORS preflight.
+In prototype device mode, this command tests the public association file, API readiness, authentication-route access, and native CORS preflight.
+Supply `--application-id ACTUAL_APP_ID` if its signed prefix differs from the configured Team ID.
+Staging and production use the stricter persistent checks described above and always require that argument.
 Passing results do not establish Apple's association lookup or successful native authentication.
 
 ### 5. Sign and install
@@ -330,7 +390,8 @@ The generated configuration supplies its domain value.
 
 The [testing strategy](docs/product/requirements/Testing_Strategy.md#ios-prototype-evidence) records the October 10 builds and tests.
 Simulator and unsigned iPhone Debug builds passed. Simulator email registration and research screens were inspected.
-Demo signing and installation were recorded in PR #19. Apple association lookup, native passkeys, sharing, and accessibility remain unverified.
+Demo signing and installation were recorded in PR #19. The November 5 demo checks added populated backtests and native export acceptance.
+Apple association lookup, native passkeys, persistent device journeys, and accessibility acceptance remain pending.
 
 The prototype requires network access and does not enable native OAuth.
 It is not a TestFlight or App Store submission.

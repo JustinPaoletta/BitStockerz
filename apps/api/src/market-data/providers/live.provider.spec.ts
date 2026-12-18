@@ -7,6 +7,9 @@ const provider = () =>
   } as AppConfigService);
 const bar = { t: '2026-09-01T00:00:00Z', o: 100, h: 110, l: 90, c: 105, v: 10 };
 describe('licensed vendor adapter contract', () => {
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-02T12:00:00Z'));
+  });
   afterEach(() => jest.restoreAllMocks());
   it('uses fixed HTTPS endpoints, bounded pagination, and normalizes equities and crypto', async () => {
     const fetchMock = jest

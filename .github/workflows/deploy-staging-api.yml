@@ -1,0 +1,113 @@
+name: Deploy staging API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-api-deploy
+  cancel-in-progress: false
+
+jobs:
+  setup-status:
+    name: Staging setup status
+    if: github.ref != 'refs/heads/main' || vars.STAGING_DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record deferred staging deployment
+        run: |
+          echo "Staging requires main, protected staging configuration, and explicit STAGING_DEPLOY_ENABLED=true." >> "$GITHUB_STEP_SUMMARY"
+          echo "No resources were deployed. Review costs, database isolation, signing identity, and host configuration before activation." >> "$GITHUB_STEP_SUMMARY"
+
+  ci-gate:
+    name: Reuse CI
+    if: github.ref == 'refs/heads/main' && vars.STAGING_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  deploy-api:
+    name: Deploy staging API (Fly.io)
+    needs: ci-gate
+    if: github.ref == 'refs/heads/main' && vars.STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: staging
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RUNTIME_DATABASE_URL: ${{ secrets.RUNTIME_DATABASE_URL }}
+      DATABASE_CA_CERT_BASE64: ${{ secrets.DATABASE_CA_CERT_BASE64 }}
+      DATABASE_NAME: ${{ vars.STAGING_DATABASE_NAME }}
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_APP_NAME: ${{ vars.STAGING_FLY_APP_NAME }}
+      API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+      WEBAUTHN_RP_ID: ${{ vars.STAGING_WEBAUTHN_RP_ID }}
+      WEBAUTHN_ALLOWED_ORIGINS: ${{ format('https://{0}', vars.STAGING_WEBAUTHN_RP_ID) }}
+      CORS_ALLOWED_ORIGINS: capacitor://localhost
+      IOS_APP_ID_PREFIX: ${{ vars.STAGING_IOS_APP_ID_PREFIX }}
+      IOS_ASSOCIATED_APP_IDS: ${{ vars.STAGING_IOS_ASSOCIATED_APP_IDS }}
+      TRUSTED_PROXY_CIDRS: ${{ vars.STAGING_TRUSTED_PROXY_CIDRS }}
+      PRIVATE_BETA_PROXY_KEY: ${{ secrets.PRIVATE_BETA_PROXY_KEY }}
+      PRIVATE_BETA_MONITOR_KEY: ${{ secrets.PRIVATE_BETA_MONITOR_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.21.0"
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - name: Validate isolated staging configuration before migrations
+        run: node ../../scripts/ops/check-staging-api-config.mjs --write-config "$RUNNER_TEMP/bitstockerz-staging.toml"
+      - run: npm ci
+      - name: Verify database TLS and apply staging migrations
+        env:
+          DATABASE_CA_CERT_PATH: ${{ runner.temp }}/bitstockerz-staging-database-ca.pem
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$DATABASE_CA_CERT_PATH"' EXIT
+          node <<'NODE'
+          const fs = require('node:fs');
+          const tls = require('node:tls');
+          const { X509Certificate } = require('node:crypto');
+          const ca = Buffer.from(process.env.DATABASE_CA_CERT_BASE64, 'base64');
+          new X509Certificate(ca);
+          tls.createSecureContext({ ca });
+          fs.writeFileSync(process.env.DATABASE_CA_CERT_PATH, ca, { mode: 0o600 });
+          NODE
+          printf 'SELECT 1;\n' | npx prisma db execute --stdin
+          npx prisma migrate deploy
+          npx prisma migrate status
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
+        with:
+          version: "0.4.112"
+      - name: Stage separate runtime credentials without printing values
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require('node:child_process');
+          const values = {
+            DATABASE_URL: process.env.RUNTIME_DATABASE_URL,
+            DATABASE_CA_CERT_BASE64: process.env.DATABASE_CA_CERT_BASE64,
+            PRIVATE_BETA_PROXY_KEY: process.env.PRIVATE_BETA_PROXY_KEY,
+            ...(process.env.PRIVATE_BETA_MONITOR_KEY ? { PRIVATE_BETA_MONITOR_KEY: process.env.PRIVATE_BETA_MONITOR_KEY } : {}),
+          };
+          const input = Object.entries(values).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n') + '\n';
+          const result = spawnSync('flyctl', ['secrets', 'import', '--stage', '--app', process.env.FLY_APP_NAME], { input, stdio: ['pipe', 'inherit', 'inherit'] });
+          if (result.error || result.status !== 0) throw new Error('Unable to stage runtime secrets.');
+          NODE
+      - name: Deploy one staging API machine
+        run: flyctl deploy --remote-only --config "$RUNNER_TEMP/bitstockerz-staging.toml" --app "$FLY_APP_NAME" --ha=false --strategy immediate
+      - name: Verify persistent readiness and public mobile configuration
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if node ../../scripts/ops/check-staging-api-config.mjs --verify-hosted; then
+              echo "Staging API readiness, association, exact CORS, and unauthenticated rejection passed." >> "$GITHUB_STEP_SUMMARY"
+              echo "Native passkey/device acceptance and recovery operations remain separate gates. Production deployment was not enabled." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 12 ]; then sleep 5; fi
+          done
+          exit 1
