@@ -9,6 +9,7 @@ describe('loadAppConfig', () => {
     expect(config.server.corsAllowedOrigins).toEqual(['http://localhost:4200']);
     expect(config.server.errorTestEnabled).toBe(false);
     expect(config.server.openApiEnabled).toBe(true);
+    expect(config.server.iosAssociatedAppIds).toEqual([]);
     expect(config.logging.level).toBe('info');
     expect(config.logging.writeToFile).toBe(false);
     expect(config.logging.filePath).toBe('logs/api.log');
@@ -79,6 +80,32 @@ describe('loadAppConfig', () => {
     });
   });
 
+  it('accepts exact iOS App IDs with explicit prefixes and removes duplicates', () => {
+    const app = 'ABCDE12345.com.bitstockerz.research.staging';
+    const otherApp = 'ZYXWV54321.com.bitstockerz.research';
+    expect(
+      loadAppConfig({
+        IOS_ASSOCIATED_APP_IDS: ` ${app}, ${otherApp},${app} `,
+      }).server.iosAssociatedAppIds,
+    ).toEqual([app, otherApp]);
+    expect(
+      loadAppConfig({ IOS_ASSOCIATED_APP_IDS: ' ' }).server.iosAssociatedAppIds,
+    ).toEqual([]);
+  });
+
+  it.each([
+    'com.bitstockerz.research',
+    'abcde12345.com.bitstockerz.research',
+    'ABCDE12345.com.bitstockerz.*',
+    'ABCDE12345.com..bitstockerz',
+    'ABCDE12345.com.bitstockerz.research/extra',
+    'ABCDE12345.com.bitstockerz.research,',
+  ])('rejects an invalid iOS association list: %s', (value) => {
+    expect(() => loadAppConfig({ IOS_ASSOCIATED_APP_IDS: value })).toThrow(
+      'IOS_ASSOCIATED_APP_IDS',
+    );
+  });
+
   it('parses valid overrides from environment', () => {
     const config = loadAppConfig({
       NODE_ENV: 'production',
@@ -138,6 +165,7 @@ describe('loadAppConfig', () => {
       privateBetaMobileEnabled: false,
       privateBetaProxyKey: undefined,
       privateBetaMonitorKey: undefined,
+      iosAssociatedAppIds: [],
       port: 4100,
       nodeEnv: 'production',
       corsAllowedOrigins: ['https://app.bitstockerz.test'],
@@ -511,6 +539,7 @@ describe('AppConfigService', () => {
       privateBetaMobileEnabled: false,
       privateBetaProxyKey: undefined,
       privateBetaMonitorKey: undefined,
+      iosAssociatedAppIds: [],
       port: 4300,
       nodeEnv: 'test',
       corsAllowedOrigins: ['http://localhost:4200'],

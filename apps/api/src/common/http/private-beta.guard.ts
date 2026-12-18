@@ -11,6 +11,7 @@ import { DomainError } from '../errors/domain-error';
 import { MobileAdmissionService } from '../../auth/mobile-admission.service';
 import { mobileBootstrap, mobileUserRoute } from '../../auth/mobile-routes';
 import { ErrorCode } from '../errors/error-codes.enum';
+import { APPLE_ASSOCIATION_PATH } from './api-prefix';
 
 export const PRIVATE_BETA_HEADER = 'x-bitstockerz-beta-key';
 export const PRIVATE_BETA_MONITOR_HEADER = 'x-bitstockerz-monitor-key';
@@ -35,6 +36,12 @@ export class PrivateBetaGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean | Promise<boolean> {
     if (!this.config.server.privateBetaEnabled) return true;
     const request = context.switchToHttp().getRequest<Request>();
+    // Apple must fetch this exact public resource without the beta proxy key.
+    if (
+      ['GET', 'HEAD'].includes(request.method) &&
+      request.path === APPLE_ASSOCIATION_PATH
+    )
+      return true;
     // Fly and the deployment workflow need credential-free health probes.
     if (
       ['GET', 'HEAD'].includes(request.method) &&

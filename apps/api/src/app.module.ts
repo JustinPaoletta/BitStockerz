@@ -8,6 +8,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { PrivateBetaGuard } from './common/http/private-beta.guard';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
+import { AssociatedDomainsController } from './associated-domains/associated-domains.controller';
 import { AppService } from './app.service';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { HealthController } from './health/health.controller';
@@ -51,7 +52,12 @@ import { PrismaModule } from './prisma/prisma.module';
         buildPinoLoggerOptions(config.logging),
     }),
   ],
-  controllers: [AppController, HealthController, ErrorTestController],
+  controllers: [
+    AppController,
+    AssociatedDomainsController,
+    HealthController,
+    ErrorTestController,
+  ],
   providers: [
     AppService,
     HealthService,

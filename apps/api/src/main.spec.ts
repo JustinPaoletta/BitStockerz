@@ -61,7 +61,10 @@ describe('bootstrap', () => {
     const loggerArg = mockApp.useLogger.mock.calls[0][0];
     expect(loggerArg).toBeDefined();
     expect(loggerArg.name).toBe('AppLogger');
-    expect(mockApp.setGlobalPrefix).toHaveBeenCalledWith('api');
+    expect(mockApp.setGlobalPrefix).toHaveBeenCalledWith(
+      'api',
+      expect.objectContaining({ exclude: expect.any(Array) }),
+    );
     expect(mockApp.enableShutdownHooks).toHaveBeenCalled();
     const filterArg = mockApp.useGlobalFilters.mock.calls[0][0];
     expect(filterArg).toBeDefined();

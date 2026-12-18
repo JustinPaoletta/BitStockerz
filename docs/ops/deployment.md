@@ -1,6 +1,6 @@
 # BitStockerz — Application backend deployment
 
-Updated November 4, 2026. The product launches as an iPhone app for a private personal research beta.
+Updated December 17, 2026. The product launches as an iPhone app for a private personal research beta.
 The [app delivery plan](../../APP_ONLY_PLAN.md) defines the target architecture and release gates.
 The [task list](../../PRODUCT_TASKLIST.md) tracks unfinished work.
 
@@ -13,7 +13,8 @@ Vercel's hosted trading workspace and server proxy are removed from the target l
 
 **Implementation status:** mobile admission is implemented behind `PRIVATE_BETA_MOBILE_ENABLED=false`; hosted acceptance remains pending.
 See [mobile beta operations](mobile-beta.md) for invitations, revocation, and the activation contract.
-The app-only deployment workflow remains unfinished.
+The separate manual `deploy-staging-api.yml` prepares API-only staging behind its disabled gate and protected environment.
+It does not replace the production workflow or establish hosted acceptance.
 The existing `deploy.yml` still deploys Vercel, and `check-deploy-config.mjs` still requires Vercel credentials.
 
 Do not enable `PRODUCTION_DEPLOY_ENABLED` using the historical website procedure below.
@@ -43,6 +44,76 @@ Reinspect actual provider state; the October 9 setup below is historical evidenc
 Keep the $10/month maximum hosting preference and obtain approval for concrete billable resources.
 The public association and policy resources can share the API host when routing permits.
 Verify all dependencies before retiring Vercel or revoking its unused tokens.
+
+## Persistent beta preparation — December 17, 2026
+
+The stable candidate API and RP hostname is `bitstockerz-api-jp.fly.dev`.
+A purchased custom domain is not required for this proposal if the controlled provider hostname serves Apple's association resource directly over HTTPS.
+Confirm ownership, reachability, association delivery, and native registration before enrolling valuable accounts.
+
+### Rechecked account state
+
+| Resource | Observed state | Next gate |
+| --- | --- | --- |
+| Fly | Existing CLI sign-in refreshed; trial-expired errors block apps, machines, and secrets inspection | Owner adds a payment method; reinspect app and actual regional cost before starting compute |
+| Aiven | Existing `bitstockerz-mysql` free service was powered on; console confirmed Running, MySQL 8.4.13 | Verify application connectivity; approve an upgrade or export before retirement |
+| GitHub | Created `staging` with owner approval and a `main` branch policy; stored six public settings and a new server-only proxy key | Supply isolated database credentials, CA, app-scoped Fly token, and verified ingress settings after account access is available |
+| Database verification | [Verify production database](https://github.com/JustinPaoletta/BitStockerz/actions/runs/50198889308) is queued for protected-environment approval | Owner approves the read-only `SELECT 1` TLS probe; this does not apply migrations or deploy |
+| Apple | Existing development identity and demo provisioning profile use prefix `49EX2DB886`; no staging Associated Domains profile was verified | Confirm the paid team and approve Xcode provisioning updates |
+| Device | Physical iPhone was unavailable at inspection | Connect/unlock it for signed installation and native passkey ceremonies |
+
+[Aiven's retirement notice](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options) states that remaining free MySQL services, data, and backups will be deleted on December 21, 2026.
+Its [Developer plan](https://aiven.io/free-mysql-database-retired) is listed at $5/month; upgrading requires owner approval and billing setup.
+Do not deploy a persistent beta on the retiring free plan.
+Fly lists a 512 MB shared-CPU baseline of $3.69 per 30 days in its lowest-cost regions; region, tax, and outbound traffic affect the total.
+Check [current Fly pricing](https://docs.fly.io/about/pricing) and the account plan before committing to paid resources.
+No paid upgrade or Fly machine was activated during this preparation.
+
+### Protected staging configuration
+
+The manual staging workflow requires `main`, successful reusable CI, `STAGING_DEPLOY_ENABLED=true`, and approval of the `staging` environment.
+Both `STAGING_DEPLOY_ENABLED` and `PRODUCTION_DEPLOY_ENABLED` remain `false` at this inspection.
+The new workflow never deploys Vercel. The legacy production workflow is unchanged pending replacement acceptance.
+
+Public staging variables:
+
+- `STAGING_FLY_APP_NAME=bitstockerz-api-jp`
+- `STAGING_API_BASE_URL=https://bitstockerz-api-jp.fly.dev`
+- `STAGING_WEBAUTHN_RP_ID=bitstockerz-api-jp.fly.dev`
+- `STAGING_IOS_APP_ID_PREFIX=49EX2DB886`
+- `STAGING_IOS_ASSOCIATED_APP_IDS=49EX2DB886.com.bitstockerz.research.staging`
+- `STAGING_DATABASE_NAME=bitstockerz_staging`
+- `STAGING_TRUSTED_PROXY_CIDRS`: leave unset until the actual ingress addresses are verified.
+
+The prefix is verified for the existing demo profile only. Confirm the signed staging `application-identifier` and update the public settings if its prefix differs.
+Before activation, populate protected staging secrets `DATABASE_URL`, `RUNTIME_DATABASE_URL`, `DATABASE_CA_CERT_BASE64`, and `FLY_API_TOKEN`.
+`PRIVATE_BETA_PROXY_KEY` is already generated in protected GitHub storage; it must remain server-only.
+The console's data-URL certificate download was blocked by browser policy; no new database credentials or CA were retrieved during preparation.
+
+The migration and runtime URLs must target the same isolated `*_staging` database and host using different decoded MySQL users, `ssl=true`, and the provider CA.
+Provision migration privileges separately from runtime CRUD privileges; the checker validates destinations and distinct identities but cannot prove grants.
+
+The checker renders `apps/api/fly.staging.toml` only after validating those inputs.
+The template contains placeholders and cannot deploy as checked in.
+Runtime uses production-mode security, mobile admission, exact `capacitor://localhost` CORS, HTTPS RP origins, and validated AASA identities.
+Live ingestion, development email login, legacy WebAuthn bypass, and live AI remain disabled.
+The public AASA resource is described in [mobile beta operations](mobile-beta.md).
+
+Use disposable staging identities. A migrated empty database has no seed-price fallback.
+If a research demonstration is required, import explicitly labelled repository-generated fixtures into staging; do not describe them as historical prices.
+Preserve the legacy perimeter and keep valuable data out until backup, deletion/revocation reconciliation, and restoration gates pass.
+
+### Recorded preparation and remaining acceptance
+
+Local preparation passed 1,030 API tests with existing coverage thresholds, 73 HTTP tests, 45 iOS/ops checks, API compilation, and guarded staging synchronization.
+Unsigned iPhone Release build 0.1.0 (4) passed compiled-artifact inspection.
+The signed build's provisioning-update command was rejected by automatic approval review because it can change external Apple signing records without specific owner authorization.
+It was not executed. The unsigned build used no signing or provisioning updates.
+
+After approval, verify strict database TLS/migrations and runtime grants.
+Test invitation enrollment, cancellation, login, revocation, ownership, and app/API restarts against the real host and signed iPhone build.
+Run `npm run ios:check-domain -- --application-id VERIFIED_SIGNED_APPLICATION_IDENTIFIER` with the actual signed identity.
+HTTP preparation checks do not replace Apple's association lookup or a native passkey ceremony.
 
 ## Historical website procedures and reusable operations
 
