@@ -90,6 +90,29 @@ market-data freshness and deployed latency checks remain launch requirements.
 
 ## Verification evidence
 
+### December 17, 2026 — Persistent backend and passkey preparation
+
+Local checks passed: 1,030 API unit tests with the existing coverage thresholds, 73 HTTP tests, and 45 iOS/operations tooling tests.
+The HTTP tests cover public root AASA GET/HEAD, default 404, validated app identities, and retained API/private-operator protection.
+Tooling regressions reject redirects, wrong association identities, incorrect CORS, missing persistence, generic gateway responses, unsafe staging destinations, and encoded-equivalent migration/runtime users.
+An older vendor fixture now freezes its clock so a fixed hourly bar does not age out of the 90-day fetch window.
+
+The API compiled, guarded staging sync passed, and unsigned iPhone Release build 0.1.0 (4) passed artifact inspection.
+Signing and provisioning updates were not run because automatic approval review required explicit owner authorization.
+No hosted native passkey ceremony or persistent account journey was accepted; the physical iPhone was unavailable.
+The protected Linux database probe is [waiting for owner approval](https://github.com/JustinPaoletta/BitStockerz/actions/runs/50198889308).
+See [the setup record](../../ops/deployment.md#persistent-beta-preparation--december-17-2026) for live account limitations and remaining acceptance.
+
+### November 5, 2026 — Signed synthetic iPhone demo
+
+PR #20 merged as `764ed28` after six checks and automatic review passed on `c4d9aa3`.
+Demo build 1.0.0 (3) was installed on iPhone 15 Pro and controlled through iPhone Mirroring.
+The journey covered chart overlays, vertical scrolling, and a backtest with five closed trades.
+It also covered commission/next-open settings, equity/trade markers, history/reopen, native CSV sharing, cancellation, and Files save/preview.
+
+The full web suite passed 127 tests; the real-browser chart-scroll regression failed before the correction and passed afterward.
+This used synthetic in-memory data. Direct-finger pinch/horizontal gestures, physical accessibility, native passkeys, and hosted persistence remain separate gates.
+
 ### November 4, 2026 — App-only configuration and mobile admission
 
 Code and CI snapshot: `b1ce7c71e22373caefcfad54d66a08bd2512cf86`.

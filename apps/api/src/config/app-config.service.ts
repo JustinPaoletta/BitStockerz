@@ -70,6 +70,7 @@ export interface ServerConfig {
   privateBetaMobileEnabled: boolean;
   privateBetaProxyKey?: string;
   privateBetaMonitorKey?: string;
+  iosAssociatedAppIds: string[];
 }
 
 export interface LoggingConfig {
@@ -413,8 +414,35 @@ function parseCsvUrls(
     .filter((value): value is string => Boolean(value));
 }
 
+function parseIosAssociatedAppIds(
+  rawValue: string | undefined,
+  errors: string[],
+): string[] {
+  const normalized = normalizeOptional(rawValue);
+  if (!normalized) return [];
+  const apps = normalized.split(',').map((value) => value.trim());
+  if (
+    apps.some(
+      (value) =>
+        !/^[A-Z0-9]{10}\.[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$/.test(
+          value,
+        ),
+    )
+  ) {
+    errors.push(
+      'IOS_ASSOCIATED_APP_IDS must contain comma-separated exact App IDs (App ID prefix.bundle ID), without wildcards or empty entries',
+    );
+    return [];
+  }
+  return [...new Set(apps)];
+}
+
 export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
   const errors: string[] = [];
+  const iosAssociatedAppIds = parseIosAssociatedAppIds(
+    env.IOS_ASSOCIATED_APP_IDS,
+    errors,
+  );
 
   const nodeEnv = parseNodeEnvironment(env.NODE_ENV, errors);
   const host = normalizeOptional(env.HOST) ?? '0.0.0.0';
@@ -978,6 +1006,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       privateBetaMobileEnabled,
       privateBetaProxyKey,
       privateBetaMonitorKey,
+      iosAssociatedAppIds,
     },
     logging: {
       level: logLevel,

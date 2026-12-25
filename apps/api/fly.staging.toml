@@ -1,0 +1,58 @@
+# This template deliberately cannot deploy before the staging checker renders it.
+# Use scripts/ops/check-staging-api-config.mjs --write-config OUTPUT.toml.
+app = "__FLY_APP_NAME__"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "4000"
+  INGESTION_SCHEDULER_ENABLED = "false"
+  MARKET_DATA_LIVE_ENABLED = "false"
+  AI_ENABLED = "false"
+  AUTH_DEV_EMAIL_ENABLED = "false"
+  AUTH_LEGACY_WEBAUTHN_ENABLED = "false"
+  ERROR_TEST_ENABLED = "false"
+  OPENAPI_ENABLED = "false"
+  CACHE_ENABLED = "true"
+  PRIVATE_BETA_ENABLED = "true"
+  PRIVATE_BETA_MOBILE_ENABLED = "true"
+  NODE_EXTRA_CA_CERTS = "/app/database-ca.pem"
+  CORS_ALLOWED_ORIGINS = "capacitor://localhost"
+  WEBAUTHN_RP_ID = "__WEBAUTHN_RP_ID__"
+  WEBAUTHN_ALLOWED_ORIGINS = "__WEBAUTHN_ALLOWED_ORIGINS__"
+  IOS_ASSOCIATED_APP_IDS = "__IOS_ASSOCIATED_APP_IDS__"
+  TRUSTED_PROXY_CIDRS = "__TRUSTED_PROXY_CIDRS__"
+
+[[files]]
+  guest_path = "/app/database-ca.pem"
+  secret_name = "DATABASE_CA_CERT_BASE64"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  # Staging has no scheduled jobs. Wake on demand and allow a cold start.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "20s"
+  method = "GET"
+  path = "/api/health/ready"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+  cpus = 1
+  cpu_kind = "shared"
