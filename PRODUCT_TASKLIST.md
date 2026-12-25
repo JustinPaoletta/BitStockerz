@@ -1,6 +1,6 @@
 # BitStockerz — Remaining product tasks
 
-Created October 3, 2026. Updated December 17, 2026.
+Created October 3, 2026. Updated December 24, 2026.
 This checklist contains unfinished work from the roadmap and product assessment.
 Delivered features are described in [product extensions](docs/product/PRODUCT_EXTENSIONS.md).
 
@@ -11,11 +11,11 @@ No live-provider success or production deployment is recorded.
 The first launch is a private personal research beta. The hosting budget is $10/month maximum, with free services preferred.
 The October 9 inspection recorded Fly's empty app, Aiven Free MySQL, and the Vercel Hobby project.
 Production credentials were stored, and deployment was disabled. Cloud state was not inspected again during the October 11 documentation cleanup.
-See [current setup and approvals](docs/ops/deployment.md#current-setup-and-next-approvals) for evidence and the remaining decisions.
+See [Fly and Aiven setup](docs/ops/deployment.md#fly-and-aiven-setup-for-the-private-beta) for the current checks.
 
 December 17 setup: Aiven's existing free MySQL service was powered on and the console confirmed Running, on MySQL 8.4.13.
-Application connectivity remains unverified. Aiven will delete remaining free MySQL services and backups on December 21; an approved upgrade or export is required before that date.
-Fly sign-in was refreshed, but the expired trial blocks app inspection until a payment method is added.
+Application connectivity remains unverified. Aiven powered off remaining free MySQL services on December 21. Check whether the existing service can still be upgraded.
+Check paid service activation, usage and resources before the first deployment.
 The protected staging environment now requires owner approval and the `main` branch; both deployment flags remain disabled.
 The [December setup record](docs/ops/deployment.md#persistent-beta-preparation--december-17-2026) lists implementation, evidence, and account blockers.
 
@@ -81,8 +81,9 @@ Use disposable staging accounts until Stage F backup, retention, and recovery ga
 
 - [x] Prepare an API-only, protected, manually dispatched staging workflow with an isolated database contract and no Vercel dependency.
 - [x] Create main-only staging with owner approval, public app/host settings, and a protected server-only proxy key. Keep activation disabled.
-- [ ] Upgrade or export free Aiven MySQL before December 21. Obtain approval for the $5/month Developer plan if retaining Aiven.
-- [ ] Add Fly billing details, verify the actual regional machine cost, and complete the protected Linux database verification.
+- [ ] Check the existing Aiven service before provisioning anything. Confirm the $5/month MySQL Developer plan and preserve any data in the existing instance.
+- [ ] Verify the personal Fly billing status, $4 alert and organization usage. Run the protected staging workflow with deployment unchecked first.
+- [ ] Verify the actual regional machine cost and complete the protected Linux database verification.
 - [ ] Provision isolated staging database/users and remaining secrets; verify actual ingress trust before activation.
 - [ ] Approve the actual Fly operating cost and activate one API machine after the remaining release checks.
 - [ ] Pass the protected Linux migration-engine check against Aiven, then apply pending migrations during deployment.
@@ -91,7 +92,7 @@ Use disposable staging accounts until Stage F backup, retention, and recovery ga
 - [ ] Establish stable HTTPS API and passkey hosts plus public association, privacy, and support resources.
 - [ ] Set `PRODUCTION_API_BASE_URL` after licensed data is ready; enable `PRODUCTION_DEPLOY_ENABLED` only after setup and approval.
 - [ ] Configure API host settings for the database, exact CORS origins, WebAuthn relying-party ID/allowed origins, and scheduled-job system user.
-- [ ] Determine the actual trusted ingress proxy CIDRs and configure `TRUSTED_PROXY_CIDRS` accordingly.
+- [ ] Verify end-to-end client identification and rate limits before adding more testers. Avoid inferred proxy address ranges.
 - [ ] Disable development email auth, legacy WebAuthn bypasses, forced-error routes, and public OpenAPI in production using the runbook defaults.
 - [ ] Keep one API instance while auth caches, rate limits, and scheduling remain process-local.
 - [ ] Keep ingestion scheduling disabled until live ingestion passes its checks.

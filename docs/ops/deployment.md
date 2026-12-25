@@ -1,13 +1,13 @@
 # BitStockerz — Application backend deployment
 
-Updated December 17, 2026. The product launches as an iPhone app for a private personal research beta.
+Updated December 24, 2026. The product launches as an iPhone app for a private personal research beta.
 The [app delivery plan](../../APP_ONLY_PLAN.md) defines the target architecture and release gates.
 The [task list](../../PRODUCT_TASKLIST.md) tracks unfinished work.
 
 ## App-only deployment target
 
 The iOS app bundles Angular assets through Capacitor and calls a reachable HTTPS NestJS API.
-The API uses managed MySQL and server-side market-data ingestion. Fly and Aiven remain candidate hosts.
+The API uses managed MySQL and server-side market-data ingestion. Fly and Aiven are the selected hosts.
 Small public resources provide Apple domain association, privacy information, and support.
 Vercel's hosted trading workspace and server proxy are removed from the target launch architecture.
 
@@ -45,6 +45,51 @@ Keep the $10/month maximum hosting preference and obtain approval for concrete b
 The public association and policy resources can share the API host when routing permits.
 Verify all dependencies before retiring Vercel or revoking its unused tokens.
 
+## Fly and Aiven setup for the private beta
+
+**Target** — Keep total monthly Fly usage below $5 before credits. Budget another $5 a month for one Aiven MySQL Developer service. Treat these as estimates before tax. Neither the workflow nor a Fly alert enforces a dollar cap.
+
+### 1. Check the accounts
+
+- Inspect [Aiven](https://console.aiven.io/) for `bitstockerz-mysql` first. [Free MySQL was powered off on December 21](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options). A powered-off service can be upgraded until deletion. If it has valuable data, preserve it in place and verify an encrypted export before changing the schema. If it was empty and is gone, use one new [MySQL Developer service](https://aiven.io/free-mysql-database-retired) when ready. Avoid a duplicate paid instance. Confirm actual region and billing country.
+- On [Fly](https://fly.io/dashboard), use the original personal Developer organization. Under the [waiver rules](https://docs.fly.io/about/free-waiver) an eligible account needs a card. At $5 or more, the whole Fly bill is payable. Review all apps, other services, attached and detached volumes, snapshots, dedicated addresses and static egress before starting anything. Inspect existing secret **names** on `bitstockerz-api-jp` for stale production settings.
+- Verify the billing summary, alert thresholds and app inventory before enabling either deployment switch. Do not include account details or secret values in a pull request.
+
+### 2. Check spend without waking the app
+
+Run from the repository root with the owner's signed-in Fly CLI (tested with 0.5.37). On the development Mac, use `export PATH="$PWD/.tmp/flyctl/bin:$PATH"` in the current shell if using the existing local CLI.
+
+```sh
+npm run fly:budget
+flyctl billing -o personal
+flyctl billing alert -o personal
+```
+
+When billing is active, set the [organization alert](https://docs.fly.io/about/billing#spend-alerts) under Billing or run `flyctl billing alert set 4 -o personal` and read it back. Check for an existing alert first. Keep billing access out of CI.
+
+| Fly usage | Action |
+| --- | --- |
+| Below $3.60 | Check weekly and after deployments. Leave staging idle between tests. |
+| $3.60 | First email. Check daily, compare with days remaining and review outbound traffic. |
+| $4.00 | Second email. Pause testing and new deploys. Investigate other charges. If necessary, arrange downtime and disable request-based autostart before stopping the test Machine. |
+| $5.00 or more | Expect the entire month's Fly charge. Review Billing before resuming. |
+
+The command only reports usage when run. It exits nonzero at $4 or if the check fails. Billing reports can lag by hours. Stopping alone can be reversed by an incoming request. A stopped Machine still incurs root filesystem charges, and independently provisioned services keep billing.
+
+One San Jose shared CPU with 512 MB running for 31 days is approximately $4.55. With 5 GB of public outbound traffic at $0.02/GB the estimate is $4.65, leaving about $0.35. Reprice before switching regions, increasing memory or starting background jobs. [Fly rates](https://fly.io/pricing?view=full) · [Storage and traffic](https://docs.fly.io/about/pricing)
+
+### 3. Prepare isolated staging
+
+1. Use a separate `bitstockerz_staging` database on the one Aiven service. Limit grants to that database. Use separate accounts for migrations and runtime CRUD. Require TLS, obtain the current Aiven project CA and confirm both users' grants. Do not reuse the administrator or production login.
+2. In the [protected staging environment](https://github.com/JustinPaoletta/BitStockerz/settings/environments), supply `DATABASE_URL`, `RUNTIME_DATABASE_URL`, `DATABASE_CA_CERT_BASE64` and an app-scoped `FLY_API_TOKEN`. Keep the existing proxy key private. Both URLs require the exact query `?ssl=true`. Use `STAGING_TRUSTED_PROXY_CIDRS=none` for a single tester until ingress is verified. Confirm the signed iOS identifier and the public settings below.
+3. Keep `PRODUCTION_DEPLOY_ENABLED=false` and leave `PRODUCTION_API_BASE_URL` unset for staging. Scheduled health polling would repeatedly wake the API. The two workflows share a lock and reject simultaneous enablement. Review any existing Machine and credentials before reusing a hostname for a different environment.
+4. After review and merge to main, enable only staging. Run **Deploy staging API** on main with **deploy unchecked**. Review the protected run. It validates the rendered config, inspects the Fly app, runs a read-only Prisma probe and checks the runtime user's TLS session. A failure blocks migrations. This check cannot establish write grants or validate the entire Fly bill.
+5. With approval, rerun with **deploy checked**. Verify the single Machine after deployment, API readiness, associated domains, passkeys, restart persistence and an encrypted backup restore into a disposable database. Turn the staging deploy switch off between changes. Changing the switch does not stop running compute.
+
+The staging checker translates `none` into an empty proxy trust list. Express then ignores forwarded IPs. Multiple testers can share one authentication rate limit in this mode. Never infer proxy CIDRs from the app's public IPs. Verify client address handling before admitting more testers. [Fly proxy guidance](https://community.fly.io/t/security-guidance-verifying-fly-proxy-socket-peers-and-forwarded-headers/28891) · [Fly request headers](https://docs.fly.io/networking/request-headers)
+
+Staging [stops when idle and wakes on demand](https://docs.fly.io/launch/autostop-autostart), so the first request can be slow. Keep hourly imports, paper automation and AI off here. Before switching to continuous scheduling, make equity refreshes incremental, measure peak memory and network use, and budget for only one running environment. The legacy production workflow still includes Vercel and is not the mobile release path.
+
 ## Persistent beta preparation — December 17, 2026
 
 The stable candidate API and RP hostname is `bitstockerz-api-jp.fly.dev`.
@@ -62,7 +107,7 @@ Confirm ownership, reachability, association delivery, and native registration b
 | Apple | Existing development identity and demo provisioning profile use prefix `49EX2DB886`; no staging Associated Domains profile was verified | Confirm the paid team and approve Xcode provisioning updates |
 | Device | Physical iPhone was unavailable at inspection | Connect/unlock it for signed installation and native passkey ceremonies |
 
-[Aiven's retirement notice](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options) states that remaining free MySQL services, data, and backups will be deleted on December 21, 2026.
+[Aiven's updated retirement notice](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options) distinguishes the December 21 shutdown from subsequent deletion.
 Its [Developer plan](https://aiven.io/free-mysql-database-retired) is listed at $5/month; upgrading requires owner approval and billing setup.
 Do not deploy a persistent beta on the retiring free plan.
 Fly lists a 512 MB shared-CPU baseline of $3.69 per 30 days in its lowest-cost regions; region, tax, and outbound traffic affect the total.
@@ -83,7 +128,7 @@ Public staging variables:
 - `STAGING_IOS_APP_ID_PREFIX=49EX2DB886`
 - `STAGING_IOS_ASSOCIATED_APP_IDS=49EX2DB886.com.bitstockerz.research.staging`
 - `STAGING_DATABASE_NAME=bitstockerz_staging`
-- `STAGING_TRUSTED_PROXY_CIDRS`: leave unset until the actual ingress addresses are verified.
+- `STAGING_TRUSTED_PROXY_CIDRS` accepts `none` for single-tester staging or a verified IP or CIDR list.
 
 The prefix is verified for the existing demo profile only. Confirm the signed staging `application-identifier` and update the public settings if its prefix differs.
 Before activation, populate protected staging secrets `DATABASE_URL`, `RUNTIME_DATABASE_URL`, `DATABASE_CA_CERT_BASE64`, and `FLY_API_TOKEN`.
@@ -163,7 +208,7 @@ Certificate verification was not disabled, and no schema migration was applied.
 2. After merge, approve **Verify production database** in the protected production environment.
    The agent can start this workflow and diagnose its result. It runs `SELECT 1` through Prisma on Linux without deploying.
 3. Approve a concrete Fly cost proposal and complete billing entry before paid compute starts.
-   Keep Vercel Hobby and Aiven Free at $0. The $10/month preference is not an automatic provider spending cap.
+   The former Aiven Free option has retired. See [current pricing and controls](#fly-and-aiven-setup-for-the-private-beta).
    Aiven generated an incomplete billing address with country Finland. Enter the actual billing address before any future paid upgrade.
 4. Supply access to a licensed market-data account or approved data files.
    Confirm personal research rights for the selected feed. Do not paste API keys into chat.

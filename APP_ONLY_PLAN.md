@@ -13,12 +13,12 @@ Small public HTTPS resources support passkeys, privacy information, and customer
 
 The existing Angular interface stays bundled inside Capacitor. Keep its browser harness for development and automated tests.
 Retain the NestJS API, MySQL persistence, market-data ingestion, deterministic calculations, and server scheduling.
-Use Fly and Aiven as the existing candidate providers, subject to renewed cost and service verification.
+Use Fly for the API and Aiven for managed MySQL. Check total Fly usage against the $5 waiver threshold.
 The maximum hosting budget remains $10/month, with free services preferred. This is not a provider-enforced spending cap.
 
-The December 17 inspection confirmed free MySQL retirement on December 21; retaining this Aiven database requires an approved paid upgrade or export before retirement.
-Fly's expired trial currently blocks app inspection until billing details are supplied.
-See [the persistent setup record](docs/ops/deployment.md#persistent-beta-preparation--december-17-2026) before activation.
+Free Aiven MySQL shut down on December 21. An existing powered-off service can be upgraded until deletion.
+Verify the Fly spending alert, app inventory and current charges before deploying.
+See [Fly and Aiven setup](docs/ops/deployment.md#fly-and-aiven-setup-for-the-private-beta) before activation.
 
 Initial exclusions: Android, a SwiftUI rewrite, offline trading, background execution on the phone, live-money execution, subscriptions, and live AI.
 Native social login, persistent device sessions, and push notifications are optional follow-up work.

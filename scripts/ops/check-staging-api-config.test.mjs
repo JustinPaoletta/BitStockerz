@@ -68,6 +68,7 @@ test("rejects production destinations and database URLs that can disable TLS or 
     env.DATABASE_URL.replace("database.example.test", "localhost"),
     env.DATABASE_URL.replace("bitstockerz_staging", "bitstockerz"),
     env.DATABASE_URL.replace("ssl=true", "ssl=false"),
+    env.DATABASE_URL.replace("ssl=true", "%73sl=true"),
     env.DATABASE_URL + "&sslaccept=accept_invalid_certs",
     env.DATABASE_URL + "&ssl=true",
     env.DATABASE_URL + "&host=another.example.test",
@@ -256,6 +257,21 @@ test("requires a valid provider CA, explicit bounded ingress trust, and strong s
   );
 });
 
+test("staging can explicitly ignore all forwarded IP headers without a guessed proxy range", () => {
+  const env = { ...fixture(), TRUSTED_PROXY_CIDRS: "none" };
+  assert.equal(checkStagingApiConfig(env).configured, true);
+  assert.match(
+    renderStagingFlyConfig(env, template),
+    /^  TRUSTED_PROXY_CIDRS = ""$/m,
+  );
+  for (const value of ["", "none,192.0.2.1", "0.0.0.0/0", "::/0"]) {
+    assert.equal(
+      checkStagingApiConfig({ ...env, TRUSTED_PROXY_CIDRS: value }).configured,
+      false,
+    );
+  }
+});
+
 test("renders one securely configured API machine while excluding all credentials", () => {
   const env = fixture();
   const rendered = renderStagingFlyConfig(env, template);
@@ -287,7 +303,9 @@ test("renders one securely configured API machine while excluding all credential
   }
   assert.match(rendered, /NODE_ENV = "production"/);
   assert.match(rendered, /PRIVATE_BETA_MOBILE_ENABLED = "true"/);
-  assert.match(rendered, /min_machines_running = 1/);
+  assert.match(rendered, /auto_stop_machines = "stop"/);
+  assert.match(rendered, /auto_start_machines = true/);
+  assert.match(rendered, /min_machines_running = 0/);
   assert.match(rendered, /memory = "512mb"/);
   assert.doesNotMatch(rendered, /__[A-Z_]+__/);
   assert.throws(() =>

@@ -40,8 +40,8 @@ function database(value) {
     isIP(host) ||
     url.hash ||
     !/^\/[a-zA-Z0-9_]+_staging$/.test(url.pathname) ||
-    url.searchParams.get("ssl") !== "true" ||
-    [...url.searchParams].length !== 1
+    // The native driver reads query keys literally.
+    url.search !== "?ssl=true"
   )
     throw new Error();
   return { url, username };
@@ -159,6 +159,7 @@ export function checkStagingApiConfig(env) {
     issues.push("IOS_ASSOCIATED_APP_IDS_MISMATCH");
   if (
     present("TRUSTED_PROXY_CIDRS") &&
+    env.TRUSTED_PROXY_CIDRS !== "none" &&
     !env.TRUSTED_PROXY_CIDRS.split(",").every((value) =>
       validProxy(value.trim()),
     )
@@ -192,7 +193,12 @@ export function renderStagingFlyConfig(env, template) {
   for (const field of fields) {
     if (!output.includes(`"__${field}__"`))
       throw new Error("Invalid staging template");
-    output = output.replaceAll(`"__${field}__"`, JSON.stringify(env[field]));
+    // An explicit "none" keeps Express on the socket peer for single-user staging.
+    const value =
+      field === "TRUSTED_PROXY_CIDRS" && env[field] === "none"
+        ? ""
+        : env[field];
+    output = output.replaceAll(`"__${field}__"`, JSON.stringify(value));
   }
   if (/__[A-Z_]+__/.test(output))
     throw new Error("Unresolved staging configuration");
