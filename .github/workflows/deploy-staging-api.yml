@@ -45,6 +45,8 @@ jobs:
       run:
         working-directory: apps/api
     env:
+      # Fly resolves build.dockerfile relative to this public config in apps/api.
+      STAGING_CONFIG: fly.staging.rendered.toml
       DATABASE_NAME: ${{ vars.STAGING_DATABASE_NAME }}
       FLY_APP_NAME: ${{ vars.STAGING_FLY_APP_NAME }}
       API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
@@ -72,11 +74,11 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           PRIVATE_BETA_PROXY_KEY: ${{ secrets.PRIVATE_BETA_PROXY_KEY }}
           PRIVATE_BETA_MONITOR_KEY: ${{ secrets.PRIVATE_BETA_MONITOR_KEY }}
-        run: node ../../scripts/ops/check-staging-api-config.mjs --write-config "$RUNNER_TEMP/bitstockerz-staging.toml"
+        run: node ../../scripts/ops/check-staging-api-config.mjs --write-config "$STAGING_CONFIG"
       - name: Check planned and existing Fly resources
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: node ../../scripts/ops/check-fly-budget.mjs before staging "$RUNNER_TEMP/bitstockerz-staging.toml"
+        run: node ../../scripts/ops/check-fly-budget.mjs before staging "$STAGING_CONFIG"
       - run: npm ci
       - name: Verify both database logins and optionally apply staging migrations
         env:
@@ -149,12 +151,12 @@ jobs:
         if: inputs.deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: flyctl deploy --remote-only --config "$RUNNER_TEMP/bitstockerz-staging.toml" --app "$FLY_APP_NAME" --ha=false --strategy immediate
+        run: flyctl deploy --remote-only --config "$STAGING_CONFIG" --app "$FLY_APP_NAME" --ha=false --strategy immediate
       - name: Confirm one staging machine with idle shutdown
         if: inputs.deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: node ../../scripts/ops/check-fly-budget.mjs after staging "$RUNNER_TEMP/bitstockerz-staging.toml"
+        run: node ../../scripts/ops/check-fly-budget.mjs after staging "$STAGING_CONFIG"
       - name: Verify persistent readiness and public mobile configuration
         if: inputs.deploy
         env:

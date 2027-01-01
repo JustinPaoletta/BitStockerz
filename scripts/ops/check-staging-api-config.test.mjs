@@ -477,6 +477,30 @@ test("hosted smoke verifies DB readiness, exact association, native CORS and pri
   );
 });
 
+test("Fly resolves the staging Dockerfile relative to the rendered config", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/deploy-staging-api.yml", import.meta.url),
+    "utf8",
+  );
+  const directory = workflow.match(/working-directory: (\S+)/)?.[1];
+  const config = workflow.match(/STAGING_CONFIG: (\S+)/)?.[1];
+  assert.equal(directory, "apps/api");
+  assert.match(config, /^[\w.-]+\.toml$/);
+  const dockerfile = template.match(/^\s*dockerfile\s*=\s*"([^"]+)"/m)?.[1];
+  assert.ok(dockerfile);
+  const file = new URL(`../../${directory}/${config}`, import.meta.url);
+  assert.ok(statSync(new URL(dockerfile, file)).isFile());
+  assert.match(workflow, /--write-config "\$STAGING_CONFIG"/);
+  assert.match(workflow, /flyctl deploy .*--config "\$STAGING_CONFIG"/);
+  for (const phase of ["before", "after"]) {
+    assert.ok(
+      workflow.includes(
+        `check-fly-budget.mjs ${phase} staging "$STAGING_CONFIG"`,
+      ),
+    );
+  }
+});
+
 test("deployment cannot be triggered by a push or skip main, CI, isolation and TLS gates", () => {
   const workflow = readFileSync(
     new URL("../../.github/workflows/deploy-staging-api.yml", import.meta.url),
