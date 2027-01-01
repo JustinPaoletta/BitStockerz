@@ -86,6 +86,25 @@ describe('private beta access', () => {
   const guard = new PrivateBetaGuard(
     config({ PRIVATE_BETA_ENABLED: 'true', PRIVATE_BETA_PROXY_KEY: key }),
   );
+  it('opens only exact read-only Apple association requests without a key', () => {
+    const association = '/.well-known/apple-app-site-association';
+    for (const method of ['GET', 'HEAD'])
+      expect(guard.canActivate(context(association, undefined, method))).toBe(
+        true,
+      );
+    for (const [method, path] of [
+      ['POST', association],
+      ['DELETE', association],
+      ['GET', `${association}/`],
+      ['GET', `${association}/other`],
+      ['GET', `/.well-known/other`],
+      ['GET', `/api${association}`],
+      ['GET', association.toUpperCase()],
+    ])
+      expect(() =>
+        guard.canActivate(context(path, undefined, method)),
+      ).toThrow();
+  });
   it('rejects missing, incorrect and duplicate keys across data and signup endpoints', () => {
     for (const path of [
       '/api',

@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { GlobalHttpExceptionFilter } from '../src/common/errors/http-exception.filter';
 import { AppLogger } from '../src/common/logging/app-logger';
+import { configureApiPrefix } from '../src/common/http/api-prefix';
 import { AuditService } from '../src/observability/audit.service';
 import {
   SEED_CRYPTO_DAILY_SAMPLE,
@@ -15,7 +16,7 @@ import {
 function createApp(module: TestingModule): INestApplication {
   const app = module.createNestApplication();
   app.useLogger(app.get(AppLogger));
-  app.setGlobalPrefix('api');
+  configureApiPrefix(app);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

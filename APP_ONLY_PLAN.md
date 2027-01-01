@@ -1,7 +1,7 @@
 # BitStockerz — iOS application delivery plan
 
 Decision date: October 29, 2026. Baseline: merged `main` at `59c4963` (PR #19).
-Status: **release configuration implemented; mobile admission verified locally; hosted and device acceptance remain**.
+Status: **release configuration and mobile admission merged; persistent staging preparation implemented; hosted/native-passkey acceptance remains**.
 Use [PRODUCT_TASKLIST.md](PRODUCT_TASKLIST.md) as the unfinished-work checklist.
 
 ## 1. Outcome and boundaries
@@ -13,8 +13,12 @@ Small public HTTPS resources support passkeys, privacy information, and customer
 
 The existing Angular interface stays bundled inside Capacitor. Keep its browser harness for development and automated tests.
 Retain the NestJS API, MySQL persistence, market-data ingestion, deterministic calculations, and server scheduling.
-Use Fly and Aiven as the existing candidate providers, subject to renewed cost and service verification.
+Use Fly for the API and Aiven for managed MySQL. Check total Fly usage against the $5 waiver threshold.
 The maximum hosting budget remains $10/month, with free services preferred. This is not a provider-enforced spending cap.
+
+Free Aiven MySQL shut down on December 21. An existing powered-off service can be upgraded until deletion.
+Verify the Fly spending alert, app inventory and current charges before deploying.
+See [Fly and Aiven setup](docs/ops/deployment.md#fly-and-aiven-setup-for-the-private-beta) before activation.
 
 Initial exclusions: Android, a SwiftUI rewrite, offline trading, background execution on the phone, live-money execution, subscriptions, and live AI.
 Native social login, persistent device sessions, and push notifications are optional follow-up work.
@@ -26,11 +30,11 @@ These exclusions are planning defaults. Adding them requires an explicit scope d
 | --- | --- | --- |
 | App packaging | `apps/web/capacitor.config.ts` bundles local Angular assets; iOS project exists | Stage A configuration/inspection implemented; production signing and distribution remain |
 | Native authentication | `PasskeysPlugin.swift` uses AuthenticationServices and checks the compiled relying party | Stable domain, signed associated-domain entitlement, real native registration/login evidence |
-| Native exports | Bridge creates temporary CSV/JSON files and opens the share sheet | Files, cancellation, interruption, and cleanup acceptance on a physical device |
+| Native exports | Bridge and November 5 synthetic device acceptance cover CSV sharing, Files save/preview, and cancellation | Persistent-mode interruption and temporary-file cleanup acceptance |
 | Sessions | Native bearer tokens stay in memory | Confirm cold-launch sign-in is acceptable for the first beta; persistent sessions are deferred |
 | Production perimeter | Legacy proxy protection remains; optional persistent mobile admission is implemented behind a disabled flag | Hosted staging acceptance before activation or proxy retirement |
 | Demo | Separate `.demo` identity, fictional login, temporary tunnel, synthetic in-memory data | Cannot establish production authentication, durability, or real-data correctness |
-| Deployment | `deploy.yml` and `check-deploy-config.mjs` require Vercel settings before API deployment | Decouple API deployment from website deployment and protection checks |
+| Deployment | Separate protected staging API workflow is prepared; legacy production deployment still requires Vercel | Hosted staging acceptance, then production API/app release separation |
 | Data and operations | MySQL migrations, imports, backup tooling, health checks, runner controls exist | Live provider rights, host activation, restoration, alerts, and production acceptance |
 
 PR #17 delivered the original native prototype. PR #18 delivered branding and product copy.
@@ -40,6 +44,12 @@ Recorded PR #19 evidence includes signed installation and a synthetic chart/back
 That journey produced no closed trades. A populated trade table, native passkeys, exports, and accessibility still need device acceptance.
 The final PR head `51e3c6a` passed six checks before squash merge into `59c4963`.
 These are historical results, not fresh production or device verification.
+
+PR #20 merged into `764ed28` after all six checks and automatic review passed.
+Its November 5 demo acceptance covered populated trades, chart overlays, history, and CSV save/cancel/preview on an iPhone.
+December 17 preparation adds a separate protected staging API workflow, exact public AASA routing, and persistent-domain checks.
+Unsigned staging Release build 0.1.0 (4) passed compilation and artifact inspection.
+No hosted staging deployment, signed staging profile, or native passkey ceremony is established by these results.
 
 ## Stage A implementation evidence — November 3, 2026
 
@@ -299,7 +309,8 @@ Recommended delivery order: **A → B → C → D → E → F distribution**.
 Prepare Stage F operations alongside C; its backup/recovery gates precede valuable-data acceptance.
 Repository preparation for C–E can overlap after contracts settle.
 
-Stages A and B are implemented locally. Next, complete hosted admission and Stage C prerequisites while preparing Stage F operations.
+Stages A and B are merged; public association and protected staging deployment tooling are prepared.
+Next, complete billing and signing approvals, hosted admission and Stage C prerequisites while preparing Stage F operations.
 Keep production deployment disabled until the required release gates pass.
 Stage G and optional extensions do not block the private device beta.
 

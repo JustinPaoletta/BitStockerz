@@ -8,6 +8,7 @@ import { AppLogger } from './common/logging/app-logger';
 import { AppConfigService } from './config/app-config.service';
 import { configureOpenApi } from './docs/openapi';
 import { configureTrustedProxy } from './common/http/trusted-proxy';
+import { configureApiPrefix } from './common/http/api-prefix';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -17,7 +18,7 @@ async function bootstrap() {
     config.server.trustedProxyCidrs,
   );
   app.useLogger(app.get(AppLogger));
-  app.setGlobalPrefix('api');
+  configureApiPrefix(app);
   app.enableShutdownHooks();
   app.useGlobalPipes(
     new ValidationPipe({

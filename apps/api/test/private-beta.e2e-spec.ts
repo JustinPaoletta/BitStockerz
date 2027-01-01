@@ -8,6 +8,7 @@ import {
   loadAppConfig,
 } from '../src/config/app-config.service';
 import { GlobalHttpExceptionFilter } from '../src/common/errors/http-exception.filter';
+import { configureApiPrefix } from '../src/common/http/api-prefix';
 
 describe('private beta global access boundary', () => {
   let app: INestApplication<App>;
@@ -26,7 +27,7 @@ describe('private beta global access boundary', () => {
       .useValue(config)
       .compile();
     app = module.createNestApplication();
-    app.setGlobalPrefix('api');
+    configureApiPrefix(app);
     app.useGlobalFilters(app.get(GlobalHttpExceptionFilter));
     await app.init();
   });

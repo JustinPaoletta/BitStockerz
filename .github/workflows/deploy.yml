@@ -32,10 +32,13 @@ jobs:
   deploy-api:
     name: Deploy API (Fly.io)
     needs: ci-gate
-    if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true' && vars.STAGING_DEPLOY_ENABLED != 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     environment: production
+    concurrency:
+      group: bitstockerz-fly-api
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: apps/api
@@ -59,7 +62,12 @@ jobs:
         run: node ../../scripts/ops/check-deploy-config.mjs --verify-protection
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
         with:
-          version: "0.4.112"
+          version: "0.5.37"
+      - name: Check Fly resources before deployment
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP_NAME: ${{ vars.FLY_APP_NAME }}
+        run: node ../../scripts/ops/check-fly-budget.mjs before production fly.toml
       - name: Migrate database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -90,6 +98,11 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           FLY_APP_NAME: ${{ vars.FLY_APP_NAME }}
         run: flyctl deploy --remote-only --config fly.toml --app "$FLY_APP_NAME" --ha=false --strategy immediate
+      - name: Check Fly resources after deployment
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP_NAME: ${{ vars.FLY_APP_NAME }}
+        run: node ../../scripts/ops/check-fly-budget.mjs after production fly.toml
       - name: Smoke live/ready
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}

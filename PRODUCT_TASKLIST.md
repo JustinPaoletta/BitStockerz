@@ -1,6 +1,6 @@
 # BitStockerz — Remaining product tasks
 
-Created October 3, 2026. Updated November 4, 2026.
+Created October 3, 2026. Updated December 24, 2026.
 This checklist contains unfinished work from the roadmap and product assessment.
 Delivered features are described in [product extensions](docs/product/PRODUCT_EXTENSIONS.md).
 
@@ -11,18 +11,28 @@ No live-provider success or production deployment is recorded.
 The first launch is a private personal research beta. The hosting budget is $10/month maximum, with free services preferred.
 The October 9 inspection recorded Fly's empty app, Aiven Free MySQL, and the Vercel Hobby project.
 Production credentials were stored, and deployment was disabled. Cloud state was not inspected again during the October 11 documentation cleanup.
-See [current setup and approvals](docs/ops/deployment.md#current-setup-and-next-approvals) for evidence and the remaining decisions.
+See [Fly and Aiven setup](docs/ops/deployment.md#fly-and-aiven-setup-for-the-private-beta) for the current checks.
+
+December 17 setup: Aiven's existing free MySQL service was powered on and the console confirmed Running, on MySQL 8.4.13.
+Application connectivity remains unverified. Aiven powered off remaining free MySQL services on December 21. Check whether the existing service can still be upgraded.
+Check paid service activation, usage and resources before the first deployment.
+The protected staging environment now requires owner approval and the `main` branch; both deployment flags remain disabled.
+The [December setup record](docs/ops/deployment.md#persistent-beta-preparation--december-17-2026) lists implementation, evidence, and account blockers.
 
 ## Delivered baseline and release evidence
 
 - [x] Merge the original Capacitor prototype in PR #17.
 - [x] Merge branding and evidence-led copy in PR #18.
 - [x] Merge the Personal Team demo and login fallback fix in PR #19 (`59c4963`).
+- [x] Merge app release configuration, persistent mobile admission, and phone chart/export fixes in PR #20 (`764ed28`).
 
 PR #19 recorded a signed installation and synthetic research journey on iPhone 15 Pro.
 Its final head `51e3c6a` passed six checks before squash merge.
 The recorded backtest had no closed trades. Native passkeys, exports, accessibility, and a populated trade table require device acceptance.
 These historical results do not prove production deployment or real-provider success.
+
+November 5 demo build 3 recorded five closed trades, moving-average overlays, history/reopen, native CSV sharing, cancellation, and Files save/preview on iPhone 15 Pro.
+Direct-touch pinch/horizontal gestures, accessibility, native passkeys, and hosted persistence remain separate acceptance work.
 
 ## App-only launch decision and stage gates
 
@@ -49,6 +59,8 @@ Production signing and real endpoint/device acceptance remain in later stages.
 - [x] Bind invitations to passkey verification and consume them atomically; reject replay, concurrent use, expiry, and revocation.
 - [x] Enforce admission and session validity on explicit user routes; preserve tenant ownership checks and reject email-only enrollment.
 - [x] Verify admission revocation and restart hydration against disposable MySQL, including requests through the existing proxy.
+- [x] Implement an exact public Apple association resource, validated app identities, and HTTP perimeter regressions.
+- [x] Add persistent-mode domain checks for association identity, database readiness, native CORS, and mobile admission.
 - [ ] Configure native transport, exact CORS, RP verification, ingress trust, and authentication rate limits.
 - [ ] Keep operator jobs private and test cross-user access, wrong RP, cancelled enrollment, expiry, and secret-free artifacts.
 - [ ] Repeat admission, revocation, restart, origin, and ownership checks against hosted staging before enabling mobile access.
@@ -67,6 +79,12 @@ Use disposable staging accounts until Stage F backup, retention, and recovery ga
 
 ### Production hosting and configuration — Sprint 7.2
 
+- [x] Prepare an API-only, protected, manually dispatched staging workflow with an isolated database contract and no Vercel dependency.
+- [x] Create main-only staging with owner approval, public app/host settings, and a protected server-only proxy key. Keep activation disabled.
+- [ ] Check the existing Aiven service before provisioning anything. Confirm the $5/month MySQL Developer plan and preserve any data in the existing instance.
+- [ ] Verify the personal Fly billing status, $4 alert and organization usage. Run the protected staging workflow with deployment unchecked first.
+- [ ] Verify the actual regional machine cost and complete the protected Linux database verification.
+- [ ] Provision isolated staging database/users and remaining secrets; verify actual ingress trust before activation.
 - [ ] Approve the actual Fly operating cost and activate one API machine after the remaining release checks.
 - [ ] Pass the protected Linux migration-engine check against Aiven, then apply pending migrations during deployment.
       The API client connects with verified TLS. The macOS migration engine rejects the CA; Linux verification remains pending.
@@ -74,7 +92,7 @@ Use disposable staging accounts until Stage F backup, retention, and recovery ga
 - [ ] Establish stable HTTPS API and passkey hosts plus public association, privacy, and support resources.
 - [ ] Set `PRODUCTION_API_BASE_URL` after licensed data is ready; enable `PRODUCTION_DEPLOY_ENABLED` only after setup and approval.
 - [ ] Configure API host settings for the database, exact CORS origins, WebAuthn relying-party ID/allowed origins, and scheduled-job system user.
-- [ ] Determine the actual trusted ingress proxy CIDRs and configure `TRUSTED_PROXY_CIDRS` accordingly.
+- [ ] Verify end-to-end client identification and rate limits before adding more testers. Avoid inferred proxy address ranges.
 - [ ] Disable development email auth, legacy WebAuthn bypasses, forced-error routes, and public OpenAPI in production using the runbook defaults.
 - [ ] Keep one API instance while auth caches, rate limits, and scheduling remain process-local.
 - [ ] Keep ingestion scheduling disabled until live ingestion passes its checks.
@@ -111,6 +129,9 @@ and live data remain disabled by default.
 
 - [ ] Select the stable HTTPS relying-party domain and reachable persistent API.
 - [ ] Make the paid developer team available and publish/check the association file for the persistent app identity.
+      December 17: staging version 0.1.0/build 4 passed unsigned Release compilation and artifact inspection.
+      Available demo profile prefix `49EX2DB886` does not establish a staging Associated Domains profile.
+      Xcode provisioning updates require explicit owner approval after automatic approval review rejected that external signing-state change.
 - [ ] Complete real passkey registration, cancellation, login, and app/API restart checks on a physical iPhone.
 - [ ] Complete populated-trade, no-trade, saved history, export, and accessibility acceptance separately from demo evidence.
 

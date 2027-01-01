@@ -1,11 +1,11 @@
 # Mobile beta admission
 
-Updated November 4, 2026. This contract implements Stage B of [the app delivery plan](../../APP_ONLY_PLAN.md).
+Updated December 17, 2026. This contract implements Stage B of [the app delivery plan](../../APP_ONLY_PLAN.md).
 It does not activate a hosted service. Keep production deployment disabled until the release gates pass.
 
 ## Access contract
 
-`PRIVATE_BETA_MOBILE_ENABLED` defaults to `false`. Existing behavior remains unchanged with this flag disabled.
+`PRIVATE_BETA_MOBILE_ENABLED` defaults to `false`. The direct mobile access policy applies only when this flag is enabled.
 Enabling it requires `PRIVATE_BETA_ENABLED=true`, persistent MySQL, and both development authentication bypasses disabled.
 Set `AUTH_DEV_EMAIL_ENABLED=false` and `AUTH_LEGACY_WEBAUTHN_ENABLED=false`.
 Apply all pending migrations before starting an API with mobile admission enabled.
@@ -17,6 +17,43 @@ With mobile admission enabled, allowlisted user routes check current admission a
 With mobile admission enabled, passkey enrollment requires an invitation and returning passkey sign-ins require an admitted user.
 Legacy browser OAuth remains separate; a session from that lane still needs admission to access allowlisted user routes.
 Use the native registration form for invitation enrollment; the legacy browser form does not collect invitation codes.
+
+## Public association and native origins
+
+The API serves `/.well-known/apple-app-site-association` outside the `/api` prefix.
+Exact `GET` and `HEAD` requests return JSON without authentication, cookies, proxy credentials, or redirects.
+Other well-known paths and write methods do not receive this exemption.
+
+Set `IOS_ASSOCIATED_APP_IDS` to comma-separated, exact Apple application identifiers.
+The setting defaults to empty; an unconfigured association resource returns HTTP 404.
+Each identifier must contain a ten-character App ID prefix and the bundle ID. Wildcards and empty entries are rejected.
+
+Use the `application-identifier` entitlement from the signed staging app as the source of truth.
+Its prefix can differ from the Apple Team ID.
+The current generator derives its association draft from the Team ID; inspect and correct that draft before publication.
+
+Candidate settings for the existing Fly app are:
+
+| Setting | Candidate value |
+| --- | --- |
+| API origin | `https://bitstockerz-api-jp.fly.dev` |
+| `WEBAUTHN_RP_ID` | `bitstockerz-api-jp.fly.dev` |
+| `WEBAUTHN_ALLOWED_ORIGINS` | `https://bitstockerz-api-jp.fly.dev` |
+| `CORS_ALLOWED_ORIGINS` | `capacitor://localhost` |
+| Staging bundle ID | `com.bitstockerz.research.staging` |
+| `IOS_ASSOCIATED_APP_IDS` | `49EX2DB886.com.bitstockerz.research.staging`, only if the signed staging identifier matches |
+
+The December 17 inspection confirmed prefix `49EX2DB886` only in the existing demo provisioning profile.
+Staging provisioning with Associated Domains is not yet verified.
+The candidate host has not passed hosted acceptance. Keep its hostname stable once passkeys are enrolled.
+
+CORS validates the native app's HTTP origin, `capacitor://localhost`.
+WebAuthn validates the passkey ceremony against the HTTPS RP origin instead.
+Do not add `capacitor://localhost` to `WEBAUTHN_ALLOWED_ORIGINS`.
+
+An association entry does not grant beta admission. An invited user must still complete passkey verification.
+Use the [iOS guide](../../IOS_PROTOTYPE.md#persistent-mobile-enrollment-and-host-checks) for preparation and inspection commands.
+Use the [deployment runbook](deployment.md) for current provider status, billing approvals, database isolation, and staging deployment.
 
 ## Existing-account limitation
 
@@ -31,12 +68,13 @@ Do not delete or recreate accounts to work around missing admission.
 
 ## Direct mobile routes
 
-Direct clients can access only the four rate-limited passkey enrollment/login bootstrap routes before authentication.
-All other mobile routes require an unexpired database session and an active admission record.
+The mobile policy opens four rate-limited passkey enrollment/login bootstrap POST routes before user authentication.
+Other allowlisted user routes require an unexpired database session and an active admission record.
 Route classification follows Express: paths ignore case, and `HEAD` requests use the corresponding `GET` access policy.
 The explicit allowlist preserves existing account ownership checks and excludes operator jobs, ingestion, metrics, and unsupported authentication routes.
 
 Health probes and separately keyed market-data monitoring keep their existing access rules.
+The configured public association resource does not require mobile admission.
 AI routes retain their existing server feature controls. This change does not activate live AI.
 
 ## Invitations and enrollment
@@ -106,7 +144,19 @@ Run the API unit suite, HTTP end-to-end suite, operator-tool tests, and MySQL mo
 The CI database job invokes `npm run test:mysql:mobile-admission` from `apps/api` after migrations.
 Use a disposable local database for development; these tests must not run against production.
 
-Before activation, verify the complete path against hosted staging:
+After preparing staging or production, run the persistent HTTP checker from the repository root.
+Supply the actual signed application identifier with `--application-id`.
+For the candidate staging identity, use this command only if its signed entitlement matches:
+
+```sh
+npm run ios:check-domain -- --application-id 49EX2DB886.com.bitstockerz.research.staging
+```
+
+The checker inspects public association GET/HEAD responses, database readiness, exact native CORS, passkey bootstrap access, and unauthenticated rejection.
+Its bootstrap probes use an absent test identity and no invitation; they do not create an account or redeem an invitation.
+Passing HTTP checks do not establish native cryptography, invited enrollment, ownership isolation, or app/API restart persistence.
+
+Before production activation, verify the complete path against hosted staging:
 
 - Invited passkey enrollment and returning login using the real associated domain and signing team.
 - Missing, expired, revoked, identity-mismatched, replayed, and concurrently submitted invitations.
@@ -116,4 +166,5 @@ Before activation, verify the complete path against hosted staging:
 - Chart, strategy, backtest, paper-account, export, security, and deletion journeys on the signed phone build.
 
 Record local automated evidence separately from hosted and physical-device results.
-Split API deployment from Vercel only after the replacement access path passes its staging gates.
+The separate staging API workflow prepares the replacement path while production deployment remains disabled.
+Retain the legacy perimeter and Vercel dependencies until hosted replacement acceptance passes.

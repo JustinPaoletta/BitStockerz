@@ -118,7 +118,9 @@ jobs:
       - name: Install database recovery tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age mysql-client
+          # The hosted runner already includes the MySQL client. Installing it
+          # again can upgrade/start the host server on the fixture's port 3306.
+          sudo apt-get install -y age
           mysqldump --version
           age --version
       - name: Encrypted database export and isolated recovery drill
