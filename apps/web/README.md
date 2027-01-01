@@ -58,14 +58,12 @@ If the native LMDB cache crashes, use `NG_BUILD_CACHE_STORE=sqlite` and `NG_BUIL
 The October 4 local builds and tests used these settings.
 This workaround does not establish a general platform requirement.
 
-## Tooling advisory overrides — updated December 17, 2026
+## Tooling advisory overrides — updated January 1, 2027
 
-The web toolchain pins `minimatch@10` callers to 11.0.10 and `glob@13` callers to 14.0.6.
-These scoped overrides include the November fixes and subsequent
-[minimatch](https://github.com/advisories/GHSA-3924-r96c-gp9w)
-and [glob](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) security updates.
+The web toolchain pins `minimatch@10` callers to 11.0.33.
+The updated `rimraf` dependency supports patched `glob` 15 directly, so the old `glob@13` override is gone.
 Vite is pinned to 8.3.7, and `semver@7` callers use 7.8.6.
-Only Capacitor CLI's `tar` dependency is overridden to 8.0.2.
+Only Capacitor CLI's `tar` dependency is overridden to 8.2.4.
 The lockfile also refreshes compatible `cross-spawn` and `css-what` versions.
 
 The fixes cross upstream major versions; they are compatibility overrides, not routine patch upgrades.
